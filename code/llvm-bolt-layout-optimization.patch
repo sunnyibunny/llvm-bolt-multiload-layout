@@ -1,0 +1,356 @@
+--- a/bolt/include/bolt/Core/BinaryEmitter.h
++++ b/bolt/include/bolt/Core/BinaryEmitter.h
+@@ -18,12 +18,20 @@
+ 
+ namespace llvm {
+ class MCStreamer;
++class Error;
+ 
+ namespace bolt {
+ class BinaryContext;
+ class BinaryFunction;
+ class FunctionFragment;
+ 
++/// Load a validated, offline-generated layout padding plan. The plan is
++/// applied only after all requested functions have been checked for emission.
++Error loadRobustLayoutCandidates(StringRef ManifestFile, StringRef InputFile,
++                                 StringRef ProfileFile);
++Error loadLayoutPaddingPlan(StringRef PlanFile, StringRef InputFile,
++                            StringRef ProfileFile);
++
+ /// Emit all code and data from the BinaryContext \p BC into the \p Streamer.
+ ///
+ /// \p OrgSecPrefix is used to modify name of emitted original sections
+--- a/bolt/lib/Core/BinaryEmitter.cpp
++++ b/bolt/lib/Core/BinaryEmitter.cpp
+@@ -22,6 +22,18 @@
+ #include "llvm/MC/MCSection.h"
+ #include "llvm/MC/MCStreamer.h"
+ #include "llvm/Support/CommandLine.h"
++#include "llvm/ADT/StringExtras.h"
++#include "llvm/Support/Error.h"
++#include "llvm/Support/JSON.h"
++#include "llvm/Support/MemoryBuffer.h"
++#include "llvm/Support/SHA256.h"
++#include "llvm/Support/Path.h"
++#include "llvm/ADT/SmallString.h"
++#include <cmath>
++#include <map>
++#include <set>
++#include <string>
++#include <vector>
+ #include "llvm/Support/LEB128.h"
+ #include "llvm/Support/SMLoc.h"
+ 
+@@ -100,6 +112,170 @@
+ } // namespace opts
+ 
+ namespace {
++struct LayoutPaddingEntry {
++  std::string Name;
++  size_t Bytes;
++};
++std::vector<LayoutPaddingEntry> RequestedLayoutPadding;
++
++bool isPlanName(StringRef Name) {
++  if (Name.empty() || !(isAlpha(Name.front()) || Name.front() == '_'))
++    return false;
++  for (char C : Name)
++    if (!(isAlnum(C) || C == '_' || C == '.'))
++      return false;
++  return true;
++}
++
++Expected<std::string> fileDigest(StringRef Path) {
++  auto Buffer = MemoryBuffer::getFile(Path);
++  if (!Buffer)
++    return errorCodeToError(Buffer.getError());
++  SHA256 Hash;
++  Hash.update((*Buffer)->getBuffer());
++  return toHex(Hash.final(), /*LowerCase=*/true);
++}
++} // namespace
++
++Error bolt::loadRobustLayoutCandidates(StringRef ManifestFile,
++                                       StringRef InputFile,
++                                       StringRef ProfileFile) {
++  auto invalid = [](const char *Message) {
++    return createStringError(inconvertibleErrorCode(), "%s", Message);
++  };
++  auto Buffer = MemoryBuffer::getFile(ManifestFile);
++  if (!Buffer)
++    return errorCodeToError(Buffer.getError());
++  auto Parsed = json::parse((*Buffer)->getBuffer());
++  if (!Parsed)
++    return Parsed.takeError();
++  auto *Obj = Parsed->getAsObject();
++  if (!Obj || Obj->getInteger("version") != 1)
++    return invalid("unsupported candidate manifest");
++  auto *Candidates = Obj->getArray("candidates");
++  if (!Candidates || Candidates->empty() || Candidates->size() > 24)
++    return invalid("invalid candidate count");
++  const json::Object *Best = nullptr;
++  double BestGuard = 0, BestTarget = 0;
++  for (const auto &V : *Candidates) {
++    const auto *C = V.getAsObject();
++    if (!C)
++      return invalid("invalid candidate");
++    auto T = C->getNumber("target_mean");
++    auto G = C->getNumber("guard_upper");
++    auto M = C->getNumber("guard_median");
++    if (!T || !G || !M || !std::isfinite(*T) || !std::isfinite(*G) ||
++        !std::isfinite(*M))
++      return invalid("invalid development metrics");
++    if (*T >= 0 || *M > 0.5 || *G > 1.5)
++      continue;
++    if (!Best || *G < BestGuard || (*G == BestGuard && *T < BestTarget)) {
++      Best = C;
++      BestGuard = *G;
++      BestTarget = *T;
++    }
++  }
++  if (!Best)
++    return invalid("no development candidate qualifies");
++  // Validation is checked only after selection. Never rerank on holdout data.
++  auto *Validation = Best->getArray("validation");
++  if (!Validation || Validation->size() != 3)
++    return invalid("three independent validation inputs required");
++  std::set<std::string> Inputs;
++  for (const auto &V : *Validation) {
++    const auto *R = V.getAsObject();
++    if (!R)
++      return invalid("invalid validation record");
++    auto Input = R->getString("input_sha256");
++    auto T = R->getNumber("target_upper");
++    auto G = R->getNumber("guard_upper");
++    if (!Input || Input->size() != 64 || !Inputs.insert(Input->str()).second ||
++        !T || !G || !std::isfinite(*T) || !std::isfinite(*G) ||
++        *T >= 0 || *G > 0.5)
++      return invalid("validation thresholds not met");
++  }
++  auto Plan = Best->getString("plan_file");
++  auto Digest = Best->getString("plan_sha256");
++  if (!Plan || Plan->empty() || !Digest)
++    return invalid("missing selected plan");
++  SmallString<256> Path;
++  if (sys::path::is_absolute(*Plan))
++    Path = *Plan;
++  else {
++    Path = sys::path::parent_path(ManifestFile);
++    sys::path::append(Path, *Plan);
++  }
++  auto Actual = fileDigest(Path);
++  if (!Actual)
++    return Actual.takeError();
++  if (*Actual != *Digest)
++    return invalid("selected plan hash mismatch");
++  return loadLayoutPaddingPlan(Path, InputFile, ProfileFile);
++}
++
++Error bolt::loadLayoutPaddingPlan(StringRef PlanFile, StringRef InputFile,
++                                  StringRef ProfileFile) {
++  auto Buffer = MemoryBuffer::getFile(PlanFile);
++  if (!Buffer)
++    return errorCodeToError(Buffer.getError());
++  auto Parsed = json::parse((*Buffer)->getBuffer());
++  if (!Parsed)
++    return Parsed.takeError();
++  auto *Obj = Parsed->getAsObject();
++  auto invalid = [](const char *Message) {
++    return createStringError(inconvertibleErrorCode(), "%s", Message);
++  };
++  if (!Obj)
++    return invalid("invalid layout plan");
++  auto Version = Obj->getInteger("version");
++  if (!Version || (*Version != 1 && *Version != 2))
++    return invalid("unsupported layout plan version");
++  if (*Version == 2) {
++    auto Alignment = Obj->getInteger("align_functions");
++    auto MaxBytes = Obj->getInteger("align_functions_max_bytes");
++    if (!Alignment || !MaxBytes || *Alignment < 1 || *Alignment > 4096 ||
++        (*Alignment & (*Alignment - 1)) || *MaxBytes < 0 ||
++        *MaxBytes >= *Alignment ||
++        *Alignment != ::opts::AlignFunctions ||
++        *MaxBytes != ::opts::AlignFunctionsMaxBytes)
++      return invalid("function alignment does not match plan");
++  }
++  auto BinaryHash = Obj->getString("binary_sha256");
++  auto ProfileHash = Obj->getString("profile_sha256");
++  auto *Padding = Obj->getArray("padding");
++  if (!BinaryHash || !ProfileHash || !Padding || Padding->empty() ||
++      Padding->size() > 8 || ProfileFile.empty())
++    return invalid("missing hashes, profile or padding entries");
++  auto InputDigest = fileDigest(InputFile);
++  if (!InputDigest)
++    return InputDigest.takeError();
++  auto ProfileDigest = fileDigest(ProfileFile);
++  if (!ProfileDigest)
++    return ProfileDigest.takeError();
++  if (*BinaryHash != *InputDigest || *ProfileHash != *ProfileDigest)
++    return invalid("input binary or profile SHA-256 does not match plan");
++
++  std::vector<LayoutPaddingEntry> Entries;
++  std::set<std::string> Names;
++  size_t Total = 0;
++  for (const json::Value &Value : *Padding) {
++    const auto *Entry = Value.getAsObject();
++    if (!Entry)
++      return invalid("invalid padding entry");
++    auto Name = Entry->getString("function");
++    auto Bytes = Entry->getInteger("bytes");
++    if (!Name || !isPlanName(*Name) || !Bytes || *Bytes <= 0 ||
++        *Bytes > 4096 || Total + *Bytes > 4096 ||
++        !Names.insert(Name->str()).second)
++      return invalid("invalid, duplicate or excessive padding");
++    Total += *Bytes;
++    Entries.push_back({Name->str(), static_cast<size_t>(*Bytes)});
++  }
++  RequestedLayoutPadding = std::move(Entries);
++  return Error::success();
++}
++
++namespace {
+ using JumpTable = bolt::JumpTable;
+ 
+ class BinaryEmitter {
+@@ -109,6 +285,10 @@
+ 
+   MCStreamer &Streamer;
+   BinaryContext &BC;
++  std::map<const BinaryFunction *, size_t> LayoutPadding;
++
++  /// Validate the whole plan before emitting any padded function.
++  void prepareLayoutPadding();
+ 
+ public:
+   BinaryEmitter(MCStreamer &Streamer, BinaryContext &BC)
+@@ -183,7 +363,49 @@
+ 
+ } // anonymous namespace
+ 
++void BinaryEmitter::prepareLayoutPadding() {
++  if (RequestedLayoutPadding.empty())
++    return;
++  auto reject = [&](StringRef Reason) {
++    BC.errs() << "BOLT-WARNING: layout padding plan ignored: " << Reason
++              << "\n";
++  };
++  if (!BC.isELF() || BC.TheTriple->getArch() != Triple::x86_64 ||
++      !BC.HasRelocations) {
++    reject("requires x86-64 ELF with relocations");
++    return;
++  }
++  std::map<const BinaryFunction *, size_t> Validated;
++  for (const LayoutPaddingEntry &Entry : RequestedLayoutPadding) {
++    const BinaryFunction *Match = nullptr;
++    for (const auto &It : BC.getBinaryFunctions()) {
++      const BinaryFunction &BF = It.second;
++      if (!BF.hasName(Entry.Name) && !BF.hasName(Entry.Name + "/1"))
++        continue;
++      if (Match && Match != &BF) {
++        reject("ambiguous function name");
++        return;
++      }
++      Match = &BF;
++    }
++    if (!Match || !BC.shouldEmit(*Match) || Match->size() == 0 ||
++        Match->getState() == BinaryFunction::State::Empty) {
++      reject("function missing or not emitted");
++      return;
++    }
++    if (!isAligned(Match->getMinAlign(), Entry.Bytes) ||
++        !Validated.emplace(Match, Entry.Bytes).second) {
++      reject("invalid alignment or duplicate function");
++      return;
++    }
++  }
++  LayoutPadding = std::move(Validated);
++  BC.outs() << "BOLT-INFO: applied layout padding plan to "
++            << LayoutPadding.size() << " functions\n";
++}
++
+ void BinaryEmitter::emitAll(StringRef OrgSecPrefix) {
++  prepareLayoutPadding();
+   Streamer.initSections(*BC.STI);
+   Streamer.setUseAssemblerInfoForParsing(false);
+ 
+@@ -319,7 +541,13 @@
+     Streamer.emitCodeAlignment(Function.getAlign(), *BC.STI);
+   }
+ 
+-  if (size_t Padding = opts::padFunctionBefore(Function)) {
++  size_t Padding = opts::padFunctionBefore(Function);
++  if (!FF.isSplitFragment()) {
++    auto It = LayoutPadding.find(&Function);
++    if (It != LayoutPadding.end())
++      Padding += It->second;
++  }
++  if (Padding) {
+     // Handle padFuncsBefore after the above alignment logic but before
+     // symbol addresses are decided.
+     if (!BC.HasRelocations) {
+--- a/bolt/tools/driver/llvm-bolt.cpp
++++ b/bolt/tools/driver/llvm-bolt.cpp
+@@ -12,6 +12,9 @@
+ //
+ //===----------------------------------------------------------------------===//
+ 
++#include "bolt/Core/BinaryEmitter.h"
++#include "bolt/Passes/BinaryPasses.h"
++#include "bolt/Passes/ReorderFunctions.h"
+ #include "bolt/Profile/DataAggregator.h"
+ #include "bolt/Rewrite/MachORewriteInstance.h"
+ #include "bolt/Rewrite/RewriteInstance.h"
+@@ -34,6 +37,18 @@
+ using namespace bolt;
+ 
+ namespace opts {
++extern cl::opt<bolt::ReorderFunctions::ReorderType> ReorderFunctions;
++extern cl::opt<bolt::ReorderBasicBlocks::LayoutType> ReorderBlocks;
++
++static cl::opt<std::string> RobustLayoutCandidates(
++    "robust-layout-candidates",
++    cl::desc("Select a validated offline layout candidate"),
++    cl::cat(BoltCategory));
++
++static cl::opt<std::string> LayoutPaddingPlan(
++    "layout-padding-plan",
++    cl::desc("Apply a validated offline layout padding plan"),
++    cl::cat(BoltCategory));
+ 
+ static cl::OptionCategory *BoltCategories[] = {&BoltCategory,
+                                                &BoltOptCategory,
+@@ -160,6 +175,33 @@
+     errs() << ToolName << ": expected -o=<output file> option.\n";
+     exit(1);
+   }
++
++  if (!opts::LayoutPaddingPlan.empty() && !opts::RobustLayoutCandidates.empty()) {
++    errs() << "BOLT-ERROR: conflicting layout plan options\n";
++    exit(1);
++  }
++  if (!opts::LayoutPaddingPlan.empty() || !opts::RobustLayoutCandidates.empty()) {
++    auto &Options = cl::getRegisteredOptions();
++    if (Options["pad-funcs-before"]->getNumOccurrences() ||
++        Options["pad-funcs"]->getNumOccurrences()) {
++      errs() << "BOLT-ERROR: layout padding plan cannot be combined with "
++                "explicit function padding\n";
++      exit(1);
++    }
++    if (opts::ReorderFunctions != bolt::ReorderFunctions::RT_CDSORT ||
++        opts::ReorderBlocks != bolt::ReorderBasicBlocks::LT_OPTIMIZE_EXT_TSP ||
++        !opts::PerfData.empty()) {
++      errs() << "BOLT-WARNING: layout padding plan ignored: requires CDSort, "
++                "ExtTSP and a data profile\n";
++    } else if (Error E = opts::RobustLayoutCandidates.empty()
++                   ? bolt::loadLayoutPaddingPlan(opts::LayoutPaddingPlan,
++                         opts::InputFilename, opts::InputDataFilename)
++                   : bolt::loadRobustLayoutCandidates(opts::RobustLayoutCandidates,
++                         opts::InputFilename, opts::InputDataFilename)) {
++      logAllUnhandledErrors(std::move(E), errs(),
++                            "BOLT-WARNING: layout padding plan ignored: ");
++    }
++  }
+ }
+ 
+ int main(int argc, char **argv) {

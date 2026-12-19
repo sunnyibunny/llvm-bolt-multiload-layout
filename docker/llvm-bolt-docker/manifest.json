@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "candidates": [
+    {
+      "target_mean": -8.733020102819076,
+      "guard_median": -0.14805851459209207,
+      "guard_upper": 0.4919472748673215,
+      "plan_file": "plan.json",
+      "plan_sha256": "0c50d02c4d6dca1d8ead29f4ffadf5a7fb00bd4a04b37e8ba958dbcf8d2f8459",
+      "validation": [
+        {
+          "input_sha256": "56efc10eee1f337ee8f34173b160c6e9586dd70d4bdb2c56469acea790d8884b",
+          "target_upper": -6.953855853494501,
+          "guard_upper": 0.40316910060951283
+        },
+        {
+          "input_sha256": "c2971d11f927d3353cc72b87e43df5b31c037e628bff131180cf3c8901682a8d",
+          "target_upper": -4.723580456557352,
+          "guard_upper": 0.37727620410070717
+        },
+        {
+          "input_sha256": "7a5a2e0dfa914a9cb371260873d63f395a19d23b1746f3559c09112a8b116046",
+          "target_upper": -8.296850844295967,
+          "guard_upper": -0.22764727709468913
+        }
+      ]
+    }
+  ]
+}

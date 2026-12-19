@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "binary_sha256": "a09d286aee0ba7655fdf9cbdba3577e538dd60be28d05133c5b4554064d07363",
+  "profile_sha256": "3953ebfd44e330abdbea3fbe8bc6914c9328e60a827fecab188d77d0d3420f7d",
+  "padding": [
+    {
+      "function": "sqlite3BtreeNext.isra.0",
+      "bytes": 160
+    },
+    {
+      "function": "sqlite3MemMalloc",
+      "bytes": 80
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+BOLT-WARNING: layout padding plan ignored: input binary or profile SHA-256 does not match plan
+BOLT-INFO: Target architecture: x86_64
+BOLT-INFO: BOLT version: <unknown>
+BOLT-INFO: first alloc address is 0x400000
+BOLT-INFO: creating new program header table at address 0x600000, offset 0x200000
+BOLT-WARNING: debug info will be stripped from the binary. Use -update-debug-sections to keep it.
+BOLT-INFO: enabling relocation mode
+BOLT-INFO: enabling lite mode
+BOLT-WARNING: split function detected on input : main.cold. The support is limited in relocation mode
+BOLT-INFO: pre-processing profile using branch profile reader
+BOLT-INFO: 385 out of 1530 functions in the binary (25.2%) have non-empty execution profile
+BOLT-INFO: 17 functions with profile could not be optimized
+BOLT-INFO: profile for 1 objects was ignored
+BOLT-INFO: profile quality metrics for the hottest 385 functions (reporting top 5% values): function CFG discontinuity 0.00%; call graph flow conservation gap 0.00%; CFG flow conservation gap 0.00% (weighted) 0.00% (worst); exception handling usage 0.00% (of total BBEC) 0.00% (of total InvokeEC)
+BOLT-INFO: 7400 instructions were shortened
+BOLT-INFO: removed 1718 empty blocks
+BOLT-INFO: basic block reordering modified layout of 298 functions (77.40% of profiled, 18.81% of total)
+BOLT-INFO: 5 Functions were reordered by LoopInversionPass
+BOLT-INFO: SCTC: patched 23 tail calls (19 forward) tail calls (4 backward) from a total of 23 while removing 1 double jumps and removing 15 basic blocks totalling 75 bytes of code. CTCs total execution count is 151784 and the number of times CTCs are taken is 1545
+BOLT-INFO: padding code to 0xa00000 to accommodate hot text
+BOLT-INFO: patched build-id (flipped last bit)
+BOLT-INFO: setting _end to 0xa20bac
+BOLT-INFO: setting __hot_start to 0x800000
+BOLT-INFO: setting __hot_end to 0x84a67a

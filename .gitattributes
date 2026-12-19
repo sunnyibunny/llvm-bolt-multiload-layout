@@ -1,0 +1,22 @@
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+*.c text eol=lf
+*.fdata text eol=lf
+*.json text eol=lf
+*.txt text eol=lf
+*.patch text eol=lf
+*.log text eol=lf
+*.md text eol=lf
+Dockerfile text eol=lf
+*.pdf binary
+*.png binary
+*.db binary
+*.so* binary
+/docker/llvm-bolt-docker/llvm-bolt binary
+/docker/llvm-bolt-docker/workload binary
+/docker/llvm-bolt-docker/baseline binary
+/docker/llvm-bolt-docker/baseline-rebuilt binary
+/docker/llvm-bolt-docker/optimized binary
+/docker/llvm-bolt-docker/rejected binary
+/docker/llvm-bolt-docker/run-case binary
