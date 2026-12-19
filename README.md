@@ -1,4 +1,4 @@
-# 系统优化项目一交付包
+# 系统优化项目一
 
 本目录包含代码补丁、可构建的 Docker 测试包和设计文档。Markdown 配套图片位于 `design/l7-design-figures/`，PDF 已内嵌图片。
 
