@@ -8,3 +8,4 @@ grep -F 'applied layout padding plan' build-selected.log
 ./llvm-bolt workload --data=baseline.fdata --reorder-functions=cdsort --reorder-blocks=ext-tsp --robust-layout-candidates=manifest.json -o rejected >build-rejected.log 2>&1
 grep -F 'ignored' build-rejected.log
 sha256sum optimized baseline > executables.sha256
+./run-case --record-input-metadata

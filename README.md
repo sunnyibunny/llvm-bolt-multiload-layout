@@ -17,7 +17,7 @@
 docker build -t bolt-layout-project:23.1.6 .
 ```
 
-镜像构建阶段会用随包提供的 BOLT 对负载生成优化版本、基线重建版本和拒绝计划版本。容器默认入口运行 `smoke.sh`，验证负载选择、回退路径和输出一致性。运行验证时执行以下命令。
+镜像构建阶段会用随包提供的 BOLT 对负载生成优化版本、基线重建版本和拒绝计划版本，并核对三份只读数据库与已验证 SHA-256。容器以非特权用户运行。入口脚本运行 `smoke.sh`，验证负载选择、回退路径和输出一致性。只有登记的 range 参数与只读数据库都匹配时才选择优化 ELF，其他情况执行基线 ELF。
 
 ```sh
 docker run --rm bolt-layout-project:23.1.6
@@ -25,7 +25,7 @@ docker run --rm bolt-layout-project:23.1.6
 
 镜像面向 Linux x86-64。测试数据和 BOLT 工具已包含在包中，镜像构建仍需要可访问的 `ubuntu:24.04` 基础镜像。
 
-`benchmark-range.py` 用于三组 range 输入的 `cycles:u` 配对测量，每组 64 对。此脚本需在有 `perf`、`taskset` 和硬件计数器权限的 Linux 环境运行，Docker 默认烟雾测试不依赖这些计数器。
+`benchmark-range.py` 用于三组 range 输入的 `cycles:u` 配对测量，每组 64 对。`benchmark-fallback.py` 对比直接运行基线 ELF 与经过启动器的调用，可用 `--seeds`、`--cases` 或 `--select` 选择输入及场景。宿主复测前先运行 `./build-launcher.sh` 编译检查器，再运行 `./prepare.sh` 重建 ELF 并记录只读输入元数据。两个脚本都需要有 `perf`、`taskset` 和硬件计数器权限的 Linux 环境，Docker 默认烟雾测试不依赖这些计数器。
 
 ## 版本基线
 

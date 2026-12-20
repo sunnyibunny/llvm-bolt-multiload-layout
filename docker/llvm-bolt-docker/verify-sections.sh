@@ -2,7 +2,7 @@
 set -eu
 dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$dir"
-image=${1:-bolt-l7-course:23.1.6}
+image=${1:-bolt-layout-project:23.1.6}
 scratch=$(mktemp -d)
 container=$(docker create "$image")
 cleanup() {
