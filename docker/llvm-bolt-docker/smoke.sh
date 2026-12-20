@@ -2,6 +2,9 @@
 set -eu
 cd "$(dirname "$0")"
 sha256sum -c executables.sha256
+sh ./check-layout.sh
+sh fixed.sh test
+sh swap-smoke.sh
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 check() {

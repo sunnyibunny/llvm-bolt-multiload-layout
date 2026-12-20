@@ -1,0 +1,37 @@
+{
+  "cpu": 10,
+  "initial": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "pairs": 16,
+  "sha256": {
+    "baseline": "3f476fd79c136dda900b50ee672d3850f04f118d389206402f659df345db6068",
+    "shift0_128": "a6f085512313fa387779b3a68de525c398dcf35e354a4f000b1631709e3ec210",
+    "shift0_16": "920341af9eceb2defdbafcf94a5cd69b48b7843cf6d7199b8e9a085626ea7a7b",
+    "shift0_256": "aac60f2d2676f71bf3cdfc4d5a5743cbc57a5ab665cf4960eb695ff67af31b5b",
+    "shift0_64": "185aa252522b694e1315e2b9fe71689966368be4cb2bbd19e4212483d93c8587",
+    "shift1_128": "3b5b543a64a354bf38716bbc77322740eb405ef62498d7f859e8fc29158ff5ae",
+    "shift1_16": "26ac6a37492558b2d1e00faf111a0bf3061b295fc7e33180720587da750f4c3c",
+    "shift1_256": "9fef6c6f6f498222a8429dd44b1c34c62ccae67350f3cb241fb44b1e9febb171",
+    "shift1_64": "9990ed96961669d71c207274f2a32803fce6b70b4951781107f9bbd5bacf0b74",
+    "shift2_128": "11a6b1d42f5355dbd18cc2e8c1cf184fe39f13abea163efbe678520d3e24a808",
+    "shift2_16": "ed8296a11edfb47bff44d9f67278795d3f0c2c13ce530b37a725f20ae798c3a9",
+    "shift2_256": "59d28c0bc77b66cbd3e1661576f795b6d66cc16b459cd52154165d4fc0bcc909",
+    "shift2_64": "ac75355510ff1a4edf97d662d69ab001e22ae7427bf0a6a5795130da52c121b7"
+  }
+}

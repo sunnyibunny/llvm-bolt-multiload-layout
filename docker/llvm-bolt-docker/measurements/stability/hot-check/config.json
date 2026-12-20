@@ -1,0 +1,27 @@
+{
+  "cpu": 10,
+  "initial": [
+    0.48,
+    0.0,
+    0.0,
+    0.0,
+    0.48,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.97,
+    0.0
+  ],
+  "pairs": 32,
+  "sha256": {
+    "baseline": "3f476fd79c136dda900b50ee672d3850f04f118d389206402f659df345db6068",
+    "hotupdate14": "9009ed6a227c35ae21cbf484327d688b12e593dd796c64ffc384960d0f31f071",
+    "hotupdate22": "58cdb5547dead850f0ce2adfff23fb41cbdff4aeadd4fe60c719cb088c82e3ae"
+  }
+}

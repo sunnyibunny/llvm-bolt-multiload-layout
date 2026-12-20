@@ -1,0 +1,40 @@
+{
+  "events": [
+    "cycles:u",
+    "duration_time",
+    "context-switches",
+    "instructions:u",
+    "task-clock",
+    "page-faults",
+    "cpu-migrations"
+  ],
+  "iteration_multiplier": 1,
+  "cpu": 10,
+  "initial": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.5,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "pairs": 24,
+  "sha256": {
+    "baseline": "3f476fd79c136dda900b50ee672d3850f04f118d389206402f659df345db6068",
+    "aa-baseline": "3f476fd79c136dda900b50ee672d3850f04f118d389206402f659df345db6068",
+    "joint-build/plain22": "647508fd2b59b3c11395cf24b67a15feac7ef0af5eb411102f55902e01fdd375",
+    "joint-build/swap22": "3a4ef59d92f4bc11884e7ef2883fde12e76bc40f127cb19ca70ab1ab0b7214ba",
+    "group-layout/group1-2-43": "4801ff1a25b1617e676264acf8b8e1c04b60f0bcd74e5a9a388003b0337da52c",
+    "group-layout/group2-1-43": "6a08864fb4eab44b5ec7df4c273b12c1d2463e7548e7a33f58495feeda2276c4"
+  }
+}

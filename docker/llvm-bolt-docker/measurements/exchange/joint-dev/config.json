@@ -1,0 +1,33 @@
+{
+  "cpu": 10,
+  "initial": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    6.53,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "pairs": 12,
+  "sha256": {
+    "baseline": "3f476fd79c136dda900b50ee672d3850f04f118d389206402f659df345db6068",
+    "replay": "f06c1949902948eb7bffe3ea5817312a5912f1b384918b7722af248b892971f5",
+    "native": "39c829855cffb08eb48d24df0aff2a2b2053e844b69c0d6c4c25ff0f0d8c483c",
+    "native-check/bx00_24": "3bf0b7e39ba303dd043bae47ecf1023d062104e56498c04bfca87804bf04f4a7",
+    "native-check/bx01_02": "81487b33cd6137ec7dde209c656f7eecd85ec564609f08e2c15c17a2096fa9ab",
+    "native-check/bx23_24": "86e08ae3cce615ec5aabdc3a7a8f7ea9359c876888fb95656552bb7ac8b6f1fb",
+    "native-check/bx03_27": "7358212db72102f7a67dbef3cd9c1c412df30103498fb4d70cd4bbfd5379497e",
+    "native-check/ex00_24": "25fe99fbce2426d69c21dcca6d773bf31b3c26b904066aabf58fdba7fa46476f",
+    "native-check/ex02_26": "d290e41c6f771285272a9915a8ee0e02d559bb4f9e3634539d8f7c8443fb0155"
+  }
+}

@@ -1,0 +1,72 @@
+[
+  {
+    "path": "group-layout/group1-2-44",
+    "width": 1,
+    "distance_change": 0,
+    "weighted_shift": 436111656,
+    "target_cost": 414708943
+  },
+  {
+    "path": "group-layout/group1-2-43",
+    "width": 1,
+    "distance_change": 0,
+    "weighted_shift": 8226544,
+    "target_cost": 414837633
+  },
+  {
+    "path": "group-layout/group1-2-37",
+    "width": 1,
+    "distance_change": 0,
+    "weighted_shift": 12339816,
+    "target_cost": 415609773
+  },
+  {
+    "path": "group-layout/group1-2-36",
+    "width": 1,
+    "distance_change": 64,
+    "weighted_shift": 398850328,
+    "target_cost": 415738463
+  },
+  {
+    "path": "group-layout/group1-2-35",
+    "width": 1,
+    "distance_change": 0,
+    "weighted_shift": 12339816,
+    "target_cost": 415867153
+  },
+  {
+    "path": "group-layout/group2-1-43",
+    "width": 2,
+    "distance_change": 32,
+    "weighted_shift": 393100370,
+    "target_cost": 414708943
+  },
+  {
+    "path": "group-layout/group2-1-37",
+    "width": 2,
+    "distance_change": 64,
+    "weighted_shift": 415303416,
+    "target_cost": 415481083
+  },
+  {
+    "path": "group-layout/group2-1-36",
+    "width": 2,
+    "distance_change": 64,
+    "weighted_shift": 398850328,
+    "target_cost": 415609773
+  },
+  {
+    "path": "group-layout/group2-1-35",
+    "width": 2,
+    "distance_change": 64,
+    "weighted_shift": 398850328,
+    "target_cost": 415738463
+  },
+  {
+    "path": "group-layout/group2-1-34",
+    "width": 2,
+    "distance_change": 64,
+    "weighted_shift": 398850328,
+    "target_cost": 415867153
+  }
+]

@@ -22,3 +22,8 @@ Dockerfile text eol=lf
 /docker/llvm-bolt-docker/rejected binary
 /docker/llvm-bolt-docker/run-case binary
 /docker/llvm-bolt-docker/run-case-checked binary
+*.order text eol=lf
+*.jsonl text eol=lf
+*.sha256 text eol=lf
+*.jobs text eol=lf
+*.csv text eol=lf

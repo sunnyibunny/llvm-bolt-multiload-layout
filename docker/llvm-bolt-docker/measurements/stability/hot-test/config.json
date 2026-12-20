@@ -1,0 +1,30 @@
+{
+  "cpu": 10,
+  "initial": [
+    0.5,
+    0.5,
+    0.5,
+    0.0,
+    0.0,
+    0.5,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.01,
+    0.0
+  ],
+  "pairs": 8,
+  "sha256": {
+    "baseline": "3f476fd79c136dda900b50ee672d3850f04f118d389206402f659df345db6068",
+    "hotguard1": "a581034b4a888e5021edf17e50021a31ebab56e5bec3b2c5c8b46cf3d2894273",
+    "hotupdate9": "6a7659cba173f597def962aa93d20bb27c236af5ed7fbeadf413895b19774bb8",
+    "hotupdate14": "9009ed6a227c35ae21cbf484327d688b12e593dd796c64ffc384960d0f31f071",
+    "hotupdate22": "58cdb5547dead850f0ce2adfff23fb41cbdff4aeadd4fe60c719cb088c82e3ae",
+    "hotupdate30": "95e609eec2ed76b20d47aed089c4bf2557ababfd21f5dad72eace7da3c518778"
+  }
+}

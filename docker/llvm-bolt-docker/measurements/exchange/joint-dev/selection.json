@@ -1,0 +1,52 @@
+{
+  "selected": "baseline",
+  "scores": {
+    "native": {
+      "rejected": [
+        "291011/update"
+      ],
+      "worst_range_pct": -11.4937
+    },
+    "native-check/bx00_24": {
+      "rejected": [
+        "291011/update"
+      ],
+      "worst_range_pct": -10.4015
+    },
+    "native-check/bx01_02": {
+      "rejected": [
+        "291011/point",
+        "291011/update"
+      ],
+      "worst_range_pct": -10.1547
+    },
+    "native-check/bx03_27": {
+      "rejected": [
+        "291011/point",
+        "291011/update"
+      ],
+      "worst_range_pct": -11.8197
+    },
+    "native-check/bx23_24": {
+      "rejected": [
+        "291011/range",
+        "291011/point",
+        "291011/update"
+      ],
+      "worst_range_pct": -9.9927
+    },
+    "native-check/ex00_24": {
+      "rejected": [
+        "291011/update"
+      ],
+      "worst_range_pct": -11.0871
+    },
+    "native-check/ex02_26": {
+      "rejected": [
+        "291011/point",
+        "291011/update"
+      ],
+      "worst_range_pct": -10.802
+    }
+  }
+}

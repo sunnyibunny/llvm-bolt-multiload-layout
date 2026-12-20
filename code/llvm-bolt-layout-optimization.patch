@@ -1,26 +1,25 @@
 --- a/bolt/include/bolt/Core/BinaryEmitter.h
 +++ b/bolt/include/bolt/Core/BinaryEmitter.h
-@@ -18,12 +18,20 @@
- 
+@@ -18,11 +18,19 @@
+
  namespace llvm {
  class MCStreamer;
 +class Error;
- 
+
  namespace bolt {
  class BinaryContext;
  class BinaryFunction;
  class FunctionFragment;
- 
++
 +/// Load a validated, offline-generated layout padding plan. The plan is
 +/// applied only after all requested functions have been checked for emission.
 +Error loadRobustLayoutCandidates(StringRef ManifestFile, StringRef InputFile,
 +                                 StringRef ProfileFile);
 +Error loadLayoutPaddingPlan(StringRef PlanFile, StringRef InputFile,
 +                            StringRef ProfileFile);
-+
+
  /// Emit all code and data from the BinaryContext \p BC into the \p Streamer.
  ///
- /// \p OrgSecPrefix is used to modify name of emitted original sections
 --- a/bolt/lib/Core/BinaryEmitter.cpp
 +++ b/bolt/lib/Core/BinaryEmitter.cpp
 @@ -22,6 +22,18 @@
@@ -41,10 +40,10 @@
 +#include <vector>
  #include "llvm/Support/LEB128.h"
  #include "llvm/Support/SMLoc.h"
- 
+
 @@ -100,6 +112,170 @@
  } // namespace opts
- 
+
  namespace {
 +struct LayoutPaddingEntry {
 +  std::string Name;
@@ -211,23 +210,23 @@
 +
 +namespace {
  using JumpTable = bolt::JumpTable;
- 
+
  class BinaryEmitter {
 @@ -109,6 +285,10 @@
- 
+
    MCStreamer &Streamer;
    BinaryContext &BC;
 +  std::map<const BinaryFunction *, size_t> LayoutPadding;
 +
 +  /// Validate the whole plan before emitting any padded function.
 +  void prepareLayoutPadding();
- 
+
  public:
    BinaryEmitter(MCStreamer &Streamer, BinaryContext &BC)
 @@ -183,7 +363,49 @@
- 
+
  } // anonymous namespace
- 
+
 +void BinaryEmitter::prepareLayoutPadding() {
 +  if (RequestedLayoutPadding.empty())
 +    return;
@@ -273,11 +272,11 @@
 +  prepareLayoutPadding();
    Streamer.initSections(*BC.STI);
    Streamer.setUseAssemblerInfoForParsing(false);
- 
+
 @@ -319,7 +541,13 @@
      Streamer.emitCodeAlignment(Function.getAlign(), *BC.STI);
    }
- 
+
 -  if (size_t Padding = opts::padFunctionBefore(Function)) {
 +  size_t Padding = opts::padFunctionBefore(Function);
 +  if (!FF.isSplitFragment()) {
@@ -294,7 +293,7 @@
 @@ -12,6 +12,9 @@
  //
  //===----------------------------------------------------------------------===//
- 
+
 +#include "bolt/Core/BinaryEmitter.h"
 +#include "bolt/Passes/BinaryPasses.h"
 +#include "bolt/Passes/ReorderFunctions.h"
@@ -303,7 +302,7 @@
  #include "bolt/Rewrite/RewriteInstance.h"
 @@ -34,6 +37,18 @@
  using namespace bolt;
- 
+
  namespace opts {
 +extern cl::opt<bolt::ReorderFunctions::ReorderType> ReorderFunctions;
 +extern cl::opt<bolt::ReorderBasicBlocks::LayoutType> ReorderBlocks;
@@ -317,13 +316,26 @@
 +    "layout-padding-plan",
 +    cl::desc("Apply a validated offline layout padding plan"),
 +    cl::cat(BoltCategory));
- 
+
  static cl::OptionCategory *BoltCategories[] = {&BoltCategory,
                                                 &BoltOptCategory,
-@@ -160,6 +175,33 @@
+@@ -156,9 +171,45 @@
+   cl::ParseCommandLineOptions(argc, argv,
+                               "BOLT - Binary Optimization and Layout Tool\n");
+
++  auto &LayoutOptions = cl::getRegisteredOptions();
++  if (LayoutOptions["cross-position-swaps"]->getNumOccurrences() &&
++      (opts::ReorderFunctions != bolt::ReorderFunctions::RT_CDSORT ||
++       LayoutOptions["multi-workload-layout"]->getNumOccurrences() ||
++       LayoutOptions["function-order"]->getNumOccurrences())) {
++    errs() << "BOLT-ERROR: cross-position-swaps requires standalone CDSort\n";
++    exit(1);
++  }
++
+   if (opts::OutputFilename.empty()) {
      errs() << ToolName << ": expected -o=<output file> option.\n";
      exit(1);
-   }
++  }
 +
 +  if (!opts::LayoutPaddingPlan.empty() && !opts::RobustLayoutCandidates.empty()) {
 +    errs() << "BOLT-ERROR: conflicting layout plan options\n";
@@ -350,7 +362,206 @@
 +      logAllUnhandledErrors(std::move(E), errs(),
 +                            "BOLT-WARNING: layout padding plan ignored: ");
 +    }
-+  }
+   }
  }
- 
- int main(int argc, char **argv) {
+
+--- a/bolt/lib/Passes/ReorderFunctions.cpp
++++ b/bolt/lib/Passes/ReorderFunctions.cpp
+@@ -18,6 +18,8 @@
+ #include "llvm/Support/CommandLine.h"
+ #include "llvm/Transforms/Utils/CodeLayout.h"
+ #include <fstream>
++#include <sstream>
++#include <cmath>
+
+ #define DEBUG_TYPE "hfsort"
+
+@@ -65,6 +67,21 @@
+ static cl::opt<bool> ReorderFunctionsUseHotSize(
+     "reorder-functions-use-hot-size",
+     cl::desc("use a function's hot size when doing clustering"), cl::init(true),
++    cl::cat(BoltOptCategory));
++
++static cl::list<std::string> CrossPositionSwaps(
++    "cross-position-swaps", cl::CommaSeparated,
++    cl::desc("Exchange CDSort functions in sequence (name=name,...); "
++             "skip the entire plan on an unmatched or ambiguous endpoint"),
++    cl::cat(BoltOptCategory));
++
++static cl::list<std::string> Workloads(
++    "multi-workload-layout", cl::CommaSeparated,
++    cl::desc("CDSort refinement: target and protected text fdata paths"),
++    cl::cat(BoltOptCategory));
++static cl::opt<double> RiskBudget(
++    "layout-risk-budget", cl::init(0.0),
++    cl::desc("Maximum relative increase in protected call-distance cost"),
+     cl::cat(BoltOptCategory));
+
+ static cl::opt<std::string> FunctionOrderFile(
+@@ -348,7 +365,151 @@
+   return Index;
+ }
+
++// Evaluate complete layouts against the original CDSort order. Retain
++// independent edge counts so that one workload cannot hide another's loss.
++static void refineOrder(BinaryContext &BC, BinaryFunctionCallGraph &Graph,
++                        std::vector<uint64_t> &Order,
++                        ArrayRef<uint64_t> Sizes) {
++  struct Edge {
++    unsigned From, To;
++    uint64_t Count;
++  };
++  const size_t N = Order.size();
++  StringMap<unsigned> Names;
++  for (unsigned I = 0; I < N; ++I)
++    Names[Graph.nodeIdToFunc(I)->getOneName()] = I;
++  std::vector<std::vector<Edge>> Profiles;
++  for (const auto &Path : opts::Workloads) {
++    std::ifstream File(Path);
++    std::string Line;
++    std::vector<Edge> Edges;
++    long double Total = 0, Matched = 0;
++    while (std::getline(File, Line)) {
++      std::istringstream Row(Line);
++      std::string A, B, Off, Dest, Extra;
++      int SrcType, DstType;
++      uint64_t Miss, Count;
++      if (!(Row >> SrcType >> A >> Off >> DstType >> B >> Dest >> Miss >>
++            Count) || (Row >> Extra))
++        return;
++      if (SrcType != 1 || DstType != 1 || A == B || !Count)
++        continue;
++      if (StringRef(B).ends_with("@PLT"))
++        continue;
++      Total += Count;
++      auto Src = Names.find(A), Dst = Names.find(B);
++      if (Src == Names.end() || Dst == Names.end())
++        continue;
++      Edges.push_back({Src->second, Dst->second, Count});
++      Matched += Count;
++    }
++    if (!File.eof() || Edges.empty() || Matched < Total * 0.8)
++      return;
++    Profiles.push_back(std::move(Edges));
++  }
++
++  std::vector<uint64_t> Addr(N);
++  auto Cost = [&]() {
++    uint64_t Offset = 0;
++    for (auto F : Order) {
++      Addr[F] = Offset;
++      Offset += std::max<uint64_t>(Sizes[F], 1);
++    }
++    std::vector<double> Scores;
++    for (const auto &Profile : Profiles) {
++      double Sum = 0;
++      for (auto E : Profile) {
++        double Distance = std::abs(double(Addr[E.From]) - double(Addr[E.To]));
++        Sum += E.Count * std::log1p(Distance / 64.0);
++      }
++      Scores.push_back(Sum);
++    }
++    return Scores;
++  };
++  const auto Base = Cost();
++  // Bound the search by considering only neighbours of the hottest nodes.
++  std::vector<double> Heat(N);
++  for (auto E : Profiles.front()) {
++    Heat[E.From] += E.Count;
++    Heat[E.To] += E.Count;
++  }
++  unsigned Moves = 0;
++  auto Current = Base;
++  for (; Moves < 4; ++Moves) {
++    auto Best = Current;
++    size_t BestIndex = N;
++    std::vector<size_t> Pairs;
++    for (size_t I = 1; I < N; ++I)
++      Pairs.push_back(I);
++    llvm::stable_sort(Pairs, [&](size_t A, size_t B) {
++      return Heat[Order[A-1]] + Heat[Order[A]] >
++             Heat[Order[B-1]] + Heat[Order[B]];
++    });
++    Pairs.resize(std::min<size_t>(Pairs.size(), 64));
++    for (auto I : Pairs) {
++      std::swap(Order[I-1], Order[I]);
++      auto Trial = Cost();
++      std::swap(Order[I-1], Order[I]);
++      if (Trial[0] >= Best[0])
++        continue;
++      bool Safe = true;
++      for (size_t K = 1; K < Profiles.size(); ++K)
++        Safe &= Trial[K] <= Base[K] * (1.0 + opts::RiskBudget);
++      if (Safe) {
++        Best = Trial;
++        BestIndex = I;
++      }
++    }
++    if (BestIndex == N)
++      break;
++    std::swap(Order[BestIndex-1], Order[BestIndex]);
++    Current = Best;
++  }
++  BC.outs() << "BOLT-INFO: multi-workload swaps=" << Moves;
++  for (size_t K = 0; K < Profiles.size(); ++K)
++    BC.outs() << " cost-ratio=" << Current[K] / Base[K];
++  BC.outs() << "\n";
++}
++
++// Resolve against the actual call graph. A later exchange can refer to a
++// function already moved by an earlier exchange.
++static void applyCrossPositionSwaps(BinaryContext &BC,
++                                    BinaryFunctionCallGraph &Graph,
++                                    std::vector<uint64_t> &Order) {
++  StringMap<size_t> Positions;
++  for (size_t I = 0; I < Order.size(); ++I) {
++    StringRef Name = Graph.nodeIdToFunc(Order[I])->getOneName();
++    if (!Positions.try_emplace(Name, I).second)
++      Positions[Name] = Order.size();
++  }
++
++  auto Trial = Order;
++  for (const auto &Spec : opts::CrossPositionSwaps) {
++    auto [Left, Right] = StringRef(Spec).split('=');
++    auto A = Positions.find(Left);
++    auto B = Positions.find(Right);
++    if (Left.empty() || Right.empty() || Left == Right ||
++        A == Positions.end() || B == Positions.end() ||
++        A->second >= Order.size() || B->second >= Order.size()) {
++      BC.errs() << "BOLT-WARNING: skipping cross-position plan at " << Spec
++                << "\n";
++      return;
++    }
++    std::swap(Trial[A->second], Trial[B->second]);
++    std::swap(A->second, B->second);
++  }
++  Order.swap(Trial);
++  BC.outs() << "BOLT-INFO: cross-position swaps="
++            << opts::CrossPositionSwaps.size() << "\n";
++}
++
+ Error ReorderFunctions::runOnFunctions(BinaryContext &BC) {
++  if (!opts::CrossPositionSwaps.empty() &&
++      (opts::ReorderFunctions != RT_CDSORT || !opts::Workloads.empty() ||
++       !opts::FunctionOrderFile.empty()))
++    return createStringError(std::errc::invalid_argument,
++                             "cross-position-swaps requires standalone CDSort");
++
+   auto &BFs = BC.getBinaryFunctions();
+
+   // If a function order file is provided but no reorder algorithm was
+@@ -503,6 +664,14 @@
+     std::vector<uint64_t> Result = codelayout::computeCacheDirectedLayout(
+         FuncSizes, FuncCounts, CallCounts, CallOffsets);
+
++    if (opts::Workloads.size() >= 2 && opts::Workloads.size() <= 8 &&
++        opts::RiskBudget >= 0 && opts::RiskBudget <= 1 &&
++        opts::FunctionOrderFile.empty())
++      refineOrder(BC, Cg, Result, FuncSizes);
++
++    if (!opts::CrossPositionSwaps.empty())
++      applyCrossPositionSwaps(BC, Cg, Result);
++
+     // Create a single cluster from the computed order of hot functions.
+     std::vector<CallGraph::NodeId> NodeOrder(Result.begin(), Result.end());
+     Clusters.emplace_back(Cluster(NodeOrder, Cg));

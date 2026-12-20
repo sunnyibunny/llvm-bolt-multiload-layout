@@ -1,0 +1,30 @@
+{
+  "cpu": 10,
+  "initial": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.97,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "pairs": 32,
+  "sha256": {
+    "baseline": "3f476fd79c136dda900b50ee672d3850f04f118d389206402f659df345db6068",
+    "swap/native": "39c829855cffb08eb48d24df0aff2a2b2053e844b69c0d6c4c25ff0f0d8c483c"
+  },
+  "launcher_sha256": {
+    "run-case.sh": "de94318826101f727f2bf47faa0e413fd3a9726981fd5654eecf2e118940e2bb",
+    "run-case": "4ff572c298c69658e1ea6fb3d38d733708ff73ee2df8c1c8a4c2acd572a73e16"
+  }
+}

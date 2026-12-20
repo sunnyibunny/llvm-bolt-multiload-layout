@@ -1,0 +1,28 @@
+{
+  "selected": "baseline",
+  "scores": {
+    "joint-build/swap14": {
+      "rejected": [
+        "843011/range",
+        "843011/point",
+        "843011/update"
+      ],
+      "worst_range_pct": -8.9462
+    },
+    "joint-build/swap22": {
+      "rejected": [
+        "843011/range",
+        "843011/point",
+        "843011/update"
+      ],
+      "worst_range_pct": -7.9784
+    },
+    "joint-build/swap30": {
+      "rejected": [
+        "843011/point",
+        "843011/update"
+      ],
+      "worst_range_pct": -8.4292
+    }
+  }
+}
